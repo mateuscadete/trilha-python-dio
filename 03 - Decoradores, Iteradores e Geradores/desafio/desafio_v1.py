@@ -1,17 +1,24 @@
 import textwrap
 from abc import ABC, abstractclassmethod, abstractproperty
 from datetime import datetime
+from functools import wraps
 
 
 class ContaIterador:
     def __init__(self, contas):
-        pass
+        self.contas = contas
+        self._index = 0
 
     def __iter__(self):
-        pass
+        return self
 
     def __next__(self):
-        pass
+        try:
+            conta = self.contas[self._index]
+            self._index += 1
+            return conta
+        except IndexError:
+            raise StopIteration
 
 
 class Cliente:
@@ -190,8 +197,16 @@ class Deposito(Transacao):
 
 
 def log_transacao(func):
-    pass
-
+    # Implemente um decorador que seja aplicado a todas as funções de transações 
+    # (depósito, saque, criação de conta, etc). Esse decorador deve registrar (printar) 
+    # a data e hora de cada transação, bem como o tipo de transação.
+    @wraps(func)
+    def registrar(*args, **kwargs):
+        resultado = func(*args, **kwargs)
+        data_hora = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        print(f"[{data_hora}] Transação: {func.__name__}")
+        return resultado
+    return registrar
 
 def menu():
     menu = """\n
@@ -211,15 +226,29 @@ def filtrar_cliente(cpf, clientes):
     clientes_filtrados = [cliente for cliente in clientes if cliente.cpf == cpf]
     return clientes_filtrados[0] if clientes_filtrados else None
 
-
 def recuperar_conta_cliente(cliente):
     if not cliente.contas:
         print("\n@@@ Cliente não possui conta! @@@")
         return
 
-    # FIXME: não permite cliente escolher a conta
-    return cliente.contas[0]
+    if len(cliente.contas) == 1:
+        return cliente.contas[0]
 
+    print("\nContas disponíveis:")
+    for i, conta in enumerate(ContaIterador(cliente.contas), start=1):
+        print(f"{i} - {conta}")
+
+    try:
+        escolha = int(input("Escolha o número da conta: "))
+
+    except ValueError:
+        print("\n@@@ Entrada inválida! @@@")
+        return
+
+    if 1 <= escolha <= len(cliente.contas):
+        return cliente.contas[escolha - 1]
+
+    print("\n@@@ Opção inválida! @@@")
 
 @log_transacao
 def depositar(clientes):
@@ -325,8 +354,7 @@ def criar_conta(numero_conta, clientes, contas):
 
 
 def listar_contas(contas):
-    # TODO: alterar implementação, para utilizar a classe ContaIterador
-    for conta in contas:
+    for conta in ContaIterador(contas):
         print("=" * 100)
         print(textwrap.dedent(str(conta)))
 
